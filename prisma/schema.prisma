@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  FACULTY
+  ADMIN
+}
+
+enum VehicleStatus {
+  AVAILABLE
+  PENDING
+  RESERVED
+}
+
+enum BookingStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(FACULTY)
+  image        String?   @db.MediumText
+  designation  String?   
+  department   String?   
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  bookings     Booking[] @relation("UserBookings")
+  approvals    Booking[] @relation("AdminApprovals")
+
+  @@map("users")
+}
+
+model VehicleType {
+  id           String    @id @default(cuid())
+  name         String
+  slug         String    @unique
+  totalSeats   Int
+  layoutConfig Json
+  description  String?   @db.Text
+  icon         String?
+  createdAt    DateTime  @default(now())
+  vehicles     Vehicle[]
+
+  @@map("vehicle_types")
+}
+
+model Vehicle {
+  id            String        @id @default(cuid())
+  vehicleId     String        @unique
+  vehicleTypeId String
+  vehicleType   VehicleType   @relation(fields: [vehicleTypeId], references: [id])
+  status        VehicleStatus @default(AVAILABLE)
+  currentLat    Float?
+  currentLng    Float?
+  isActive      Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  bookings      Booking[]
+
+  @@map("vehicles")
+}
+
+model Route {
+  id        String    @id @default(cuid())
+  name      String
+  stops     Json
+  createdAt DateTime  @default(now())
+  bookings  Booking[]
+
+  @@map("routes")
+}
+
+model Booking {
+  id             String        @id @default(cuid())
+  vehicleId      String
+  vehicle        Vehicle       @relation(fields: [vehicleId], references: [id])
+  userId         String
+  user           User          @relation("UserBookings", fields: [userId], references: [id])
+  routeId        String?
+  route          Route?        @relation(fields: [routeId], references: [id])
+  routeText      String?
+  bookingDate    DateTime      @db.Date
+  startTime      String        @default("08:00")
+  endTime        String        @default("16:00")
+  seatsRequested Int
+  seatsBooked    Json
+  status         BookingStatus @default(PENDING)
+  notes          String?       @db.Text
+  requestedAt    DateTime      @default(now())
+  approvedById   String?
+  approvedBy     User?         @relation("AdminApprovals", fields: [approvedById], references: [id])
+  approvedAt     DateTime?
+  updatedAt      DateTime      @updatedAt
+
+  @@map("bookings")
+}
